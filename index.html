@@ -5,7 +5,7 @@
 <!-- H1：手机视口。缺了这条，微信里会按桌面宽度渲染，字小得看不清 -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>公开资讯 · 手机问答</title>
-<!--
+<!-- h5-page-v1.7 · 2026-11-29 · 回答按 Markdown 子集排版；材料默认只列正文引用与每类最新 5 条
   对应 docs/免备案移动端_施工单.md 第 8 节 H1~H7。单文件、零依赖、零构建（H7：不做 Service
   Worker、不做离线缓存，这一版是普通 H5，不是 PWA）。
 
@@ -153,11 +153,12 @@
   .block h4 { margin: 0 0 6px; font-size: 12.5px; color: var(--dim); font-weight: 600; }
   .rowitem { font-size: 13px; margin: 6px 0; line-height: 1.55; }
   .rowitem .m { font-size: 11.5px; color: var(--dim); }
-  /* 本次查询说明：放在回答最前面，一眼看到「共查了多少、只给了多少、缺了谁」 */
+  /* 本次查询说明：放在回答最前面，改成一组小标签，避免一整行挤在一起 */
   .sum {
-    font-size: 12px; color: var(--dim); line-height: 1.5; word-break: break-all;
-    border-left: 2px solid var(--line); padding: 4px 0 4px 8px; margin: 0 0 8px;
+    display: flex; flex-wrap: wrap; gap: 5px;
+    font-size: 12px; color: var(--dim); line-height: 1.5; margin: 0 0 8px;
   }
+  .sum span { border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
   .chk { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--dim); margin: 10px 0 0; }
   .chk input { width: auto; }
   /* 朗读状态条：固定在输入区上方，长回答不必滑到末尾找「停止」 */
@@ -174,6 +175,22 @@
     text-align: left; vertical-align: top; word-break: break-all;
   }
   table.md th { background: #182029; font-weight: 600; white-space: nowrap; }
+  /* 2026-11-29 v1.7：回答按 Markdown 子集排版，避免 # / - / [文字](链接) 原样上屏。
+     仍然只用 createElement + textContent，模型输出不进 innerHTML。 */
+  .mdh { font-weight: 600; line-height: 1.45; margin: 14px 0 6px; }
+  .mdh1 { font-size: 17px; }
+  .mdh2 { font-size: 15.5px; color: #cfd8e3; }
+  .mdh3 { font-size: 14px; color: var(--dim); }
+  .ln.li { padding-left: 14px; position: relative; }
+  .ln.li::before { content: "·"; position: absolute; left: 2px; color: var(--dim); }
+  .ln.oli { padding-left: 18px; text-indent: -18px; }
+  .ln.quote { border-left: 2px solid var(--line); padding-left: 8px; color: var(--dim); }
+  .ln.hr { border-top: 1px solid var(--line); height: 0; margin: 10px 0; }
+  .ln strong { color: #fff; font-weight: 600; }
+  .tag.hit { color: #9fc7ea; border-color: #35506b; }
+  .grphead { font-size: 12.5px; color: var(--fg); font-weight: 600; margin: 10px 0 2px; }
+  .matmore { margin: 4px 0 0 2px; }
+  .matmore summary { font-size: 12px; color: var(--dim); }
 </style>
 </head>
 <body>
@@ -562,29 +579,55 @@ var TOOL_NATURE = {
   news_search: '媒体报道',
   live_feed: '快讯'
 };
+// 2026-11-29 v1.7：一行里三种写法都要认——[文字](链接)、**加粗**、裸地址。
+// 裸地址不再把整条 URL 铺在屏幕上，只显示域名 + ↗，完整地址放 title。
+var INLINE_RE = /\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)]+)\)|\*\*([^*\n]{1,160})\*\*|(https?:\/\/[^\s<>"'”’）)】]+)/g;
+// 朗读前清洗文本时单独用这个：只要去掉整条 URL，不关心行内格式。
 var URL_RE = /https?:\/\/[^\s<>"'”’）)】]+/g;
+
+function urlLabel(u) {
+  var m = /^https?:\/\/([^\/?#]+)/i.exec(u);
+  return (m ? m[1].replace(/^www\./i, '') : u) + ' ↗';
+}
 
 function toolLabel(name) { return TOOL_LABEL[name] || name || '工具'; }
 
 function appendInline(parent, text) {
-  // 只把 http/https 地址做成链接，其余一字符不改地放进文本节点。
+  // 只做上面三种行内写法，其余一字符不改地放进文本节点。
   var idx = 0;
   var m;
-  URL_RE.lastIndex = 0;
-  while ((m = URL_RE.exec(text)) !== null) {
-    var url = m[0].replace(/[.,;:，。；：、]+$/, '');
+  INLINE_RE.lastIndex = 0;
+  while ((m = INLINE_RE.exec(text)) !== null) {
     if (m.index > idx) {
       parent.appendChild(document.createTextNode(text.slice(idx, m.index)));
     }
-    var a = document.createElement('a');
-    a.className = 'lnk';
-    a.href = url;
-    a.textContent = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    parent.appendChild(a);
-    idx = m.index + url.length;
-    URL_RE.lastIndex = idx;
+    if (m[2]) {
+      var a = document.createElement('a');
+      a.className = 'lnk';
+      a.href = m[2];
+      a.textContent = m[1];
+      a.title = m[2];
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      parent.appendChild(a);
+    } else if (m[3]) {
+      var b = document.createElement('strong');
+      b.textContent = m[3];
+      parent.appendChild(b);
+    } else {
+      var url = m[4].replace(/[.,;:，。；：、]+$/, '');
+      var a2 = document.createElement('a');
+      a2.className = 'lnk';
+      a2.href = url;
+      a2.textContent = urlLabel(url);
+      a2.title = url;
+      a2.target = '_blank';
+      a2.rel = 'noopener noreferrer';
+      parent.appendChild(a2);
+      var tail = m[4].slice(url.length);
+      if (tail) { parent.appendChild(document.createTextNode(tail)); }
+    }
+    idx = m.index + m[0].length;
   }
   if (idx < text.length) {
     parent.appendChild(document.createTextNode(text.slice(idx)));
@@ -652,16 +695,45 @@ function renderAnswer(node, text) {
       i = j - 1;
       continue;
     }
-    // 整行就是来源行，直接变成小字一行
-    var whole = /^[（(]?\s*来源[：:]\s*(.+?)[）)]?$/.exec(t);
+    // 整行就是来源行，直接变成小字一行；`- 来源：…` 这种带列表符号的也算
+    var bullet0 = /^[-*•]\s+(.+)$/.exec(t);
+    var whole = /^[（(]?\s*来源[：:]\s*(.+?)[）)]?$/.exec(bullet0 ? bullet0[1] : t);
     if (whole) { addSrcLine(node, '来源：' + whole[1]); continue; }
     // 行尾的来源括注拆出来，§14 第一项要的就是这个
     var tail = /[（(]\s*来源[：:]\s*([^）)]{1,80})[）)]\s*$/.exec(t);
     var body = t;
     if (tail) { body = t.slice(0, tail.index); }
-    body = body.replace(/\*\*/g, '');       // 成对星号只是强调，不上屏
+    // 2026-11-29 v1.7：标题 / 列表 / 引用 / 分隔线，按 Markdown 子集换成块元素。
+    // 以前只去 ** 与表格，模型给的 # 与 - 会原样上屏，手机上看上去就是一堆符号。
+    var hm = /^(#{1,4})\s+(.+)$/.exec(body);
+    if (hm) {
+      var hd = document.createElement('div');
+      hd.className = 'ln mdh mdh' + Math.min(hm[1].length, 3);
+      appendInline(hd, hm[2]);
+      node.appendChild(hd);
+      if (tail) { addSrcLine(node, '来源：' + tail[1]); }
+      continue;
+    }
+    if (/^([-*_])\1{2,}$/.test(body)) {
+      var hr = document.createElement('div');
+      hr.className = 'ln hr';
+      node.appendChild(hr);
+      continue;
+    }
     var div = document.createElement('div');
     div.className = 'ln';
+    var bm = /^[-*•]\s+(.+)$/.exec(body);
+    var om = /^(\d{1,2})[.、]\s+(.+)$/.exec(body);
+    var qm = /^>\s?(.*)$/.exec(body);
+    if (bm) {
+      div.className = 'ln li';
+      body = bm[1];
+    } else if (om) {
+      div.className = 'ln oli';
+    } else if (qm) {
+      div.className = 'ln quote';
+      body = qm[1];
+    }
     appendInline(div, body);
     node.appendChild(div);
     if (tail) { addSrcLine(node, '来源：' + tail[1]); }
@@ -670,8 +742,10 @@ function renderAnswer(node, text) {
 
 function itemTime(s) {
   if (typeof s !== 'string' || !s) { return ''; }
-  if (s.length >= 16) { return s.slice(5, 16); }
-  return s;
+  // 2026-11-29 v1.7：带上年份。只给 MM-DD 时，隔年材料看不出是哪一年。
+  var t = s.replace('T', ' ');
+  if (t.length >= 16) { return t.slice(0, 16); }
+  return t;
 }
 
 function collectItems(results) {
@@ -695,15 +769,16 @@ function collectItems(results) {
     if (x === y) { return 0; }
     if (!x) { return 1; }
     if (!y) { return -1; }
-    return x < y ? -1 : 1;
+    return x < y ? 1 : -1;   // 2026-11-29 v1.7：新的在前，「每组前 5 条」指最新 5 条
   });
   return out;
 }
 
-function appendItemRow(block, it) {
+function appendItemRow(block, it, opts) {
+  opts = opts || {};
   var row = document.createElement('div');
   row.className = 'rowitem';
-  if (typeof it.importance === 'number' && it.importance > 0) {
+  if (!opts.hideImp && typeof it.importance === 'number' && it.importance > 0) {
     var im = document.createElement('span');
     im.className = 'm';
     im.textContent = '重要度 ' + it.importance + ' · ';
@@ -740,6 +815,12 @@ function appendItemRow(block, it) {
     nt.textContent = nature;
     row.appendChild(nt);
   }
+  if (opts.cited) {
+    var ct = document.createElement('span');
+    ct.className = 'tag hit';
+    ct.textContent = '正文引用';
+    row.appendChild(ct);
+  }
   var meta = document.createElement('div');
   meta.className = 'm';
   var bits = [];
@@ -755,84 +836,172 @@ function appendItemRow(block, it) {
 }
 
 function renderBanners(node, results) {
-  var seen = {};
+  // 2026-11-29 v1.7：同一个工具可能被调多次（先按代码、再按简称）。只要有一次取到内容，
+  // 就不再打「确实没有」——否则上半屏说没有、正文却在引用，前后矛盾。
+  var agg = {}, order = [];
   for (var i = 0; i < results.length; i++) {
     var r = results[i];
     var res = r.result || {};
-    var dr = res.degrade_reason;
-    if (dr && dr !== 'OK') {
-      var key = r.tool + '|' + dr;
-      if (!seen[key]) {
-        seen[key] = 1;
-        var b = document.createElement('div');
-        b.className = 'banner';
-        var h = document.createElement('div');
-        h.className = 'h';
-        h.textContent = toolLabel(r.tool) + '：' +
-          (dr === 'NO_ARTICLE' ? '这一类确实没有' : '这一类这次取不到');
-        b.appendChild(h);
-        if (dr !== 'NO_ARTICLE' && res.degrade_hint) {
-          var p = document.createElement('div');
-          p.className = 'src';
-          p.textContent = res.degrade_hint;
-          b.appendChild(p);
-        }
-        node.appendChild(b);
-      }
+    var t = r.tool || '';
+    if (!agg[t]) { agg[t] = { tool: t, hasData: false, dr: '', hint: '', missing: [] }; order.push(t); }
+    var g = agg[t];
+    if ((res.returned || 0) > 0 || (res.items && res.items.length) ||
+        (res.events && res.events.length)) {
+      g.hasData = true;
+    }
+    if (res.degrade_reason && res.degrade_reason !== 'OK') {
+      g.dr = res.degrade_reason;
+      g.hint = res.degrade_hint || '';
     }
     if (res.missing_sources && res.missing_sources.length) {
+      for (var k = 0; k < res.missing_sources.length; k++) {
+        if (g.missing.indexOf(res.missing_sources[k]) < 0) { g.missing.push(res.missing_sources[k]); }
+      }
+    }
+  }
+  for (var j = 0; j < order.length; j++) {
+    var a = agg[order[j]];
+    if (a.dr && !a.hasData) {
+      var b = document.createElement('div');
+      b.className = 'banner';
+      var h = document.createElement('div');
+      h.className = 'h';
+      h.textContent = toolLabel(a.tool) + '：' +
+        (a.dr === 'NO_ARTICLE' ? '窗口内确实没有这一类' : '这一类这次取不到');
+      b.appendChild(h);
+      if (a.dr !== 'NO_ARTICLE' && a.hint) {
+        var p = document.createElement('div');
+        p.className = 'src';
+        p.textContent = a.hint;
+        b.appendChild(p);
+      }
+      node.appendChild(b);
+    }
+    if (a.missing.length) {
       var b2 = document.createElement('div');
       b2.className = 'banner';
       var h2 = document.createElement('div');
       h2.className = 'h';
-      h2.textContent = toolLabel(r.tool) + '：有来源这次没查到';
+      h2.textContent = toolLabel(a.tool) + '：有来源这次没查到';
       b2.appendChild(h2);
       var p2 = document.createElement('div');
       p2.className = 'src';
-      p2.textContent = res.missing_sources.join('、');
+      p2.textContent = a.missing.join('、');
       b2.appendChild(p2);
       node.appendChild(b2);
     }
   }
 }
 
-function renderItems(node, results) {
+// 2026-11-29 v1.7：材料清单默认只画「正文引用到的 + 每类最新 5 条」。
+// 依据：一次研判取回 90 条，全画出来把回答压到屏幕外；而被引用的那几条才是读者要回查的。
+// 被引用怎么判：模型被要求每条材料带链接，正文里出现过该条 URL（或标题）就算引用。
+function citedKey(it) { return it.url || it.title; }
+
+function sameImportance(items) {
+  var v = null;
+  for (var i = 0; i < items.length; i++) {
+    var x = items[i].importance;
+    if (typeof x !== 'number' || x <= 0) { continue; }
+    if (v === null) { v = x; } else if (x !== v) { return false; }
+  }
+  return true;   // 全是同一个值（或都没给）时不逐条重复「重要度 2」
+}
+
+function renderItems(node, results, answerText) {
   var items = collectItems(results);
   if (!items.length) { return; }
   var byUrl = {};
+  var cited = {};
+  var citedCount = 0;
   for (var i = 0; i < items.length; i++) {
-    if (items[i].url) { byUrl[items[i].url] = items[i]; }
+    var it = items[i];
+    if (it.url) { byUrl[it.url] = it; }
+    var hit = !!answerText && ((it.url && answerText.indexOf(it.url) >= 0) ||
+      (it.title && it.title.length >= 8 && answerText.indexOf(it.title) >= 0));
+    if (hit) { cited[citedKey(it)] = 1; citedCount += 1; }
   }
+  // 按工具分组，组序固定（公告→新闻→快讯→研报→问答→政策），不随哪类最新而跳动
+  var TOOL_ORDER = ['announcement_search', 'news_search', 'live_feed', 'research_report',
+    'qa_search', 'policy_search', 'event_calendar', 'document_text'];
+  var gmap = {}, groups = [];
+  for (var j = 0; j < items.length; j++) {
+    var t = items[j]._tool || '';
+    if (!gmap[t]) { gmap[t] = { tool: t, list: [] }; groups.push(gmap[t]); }
+    gmap[t].list.push(items[j]);
+  }
+  groups.sort(function (a, b) {
+    var x = TOOL_ORDER.indexOf(a.tool), y = TOOL_ORDER.indexOf(b.tool);
+    if (x < 0) { x = 99; }
+    if (y < 0) { y = 99; }
+    return x - y;
+  });
+  var hideImp = sameImportance(items);
   var block = document.createElement('div');
   block.className = 'block';
   var h = document.createElement('h4');
-  h.textContent = '这次取回的材料（按时间先后，共 ' + items.length + ' 条）';
+  h.textContent = '这次取回的材料（共 ' + items.length + ' 条）';
   block.appendChild(h);
+  var tip = document.createElement('div');
+  tip.className = 'src';
+  tip.textContent = '默认只列正文引用（' + citedCount + ' 条）与每类最新 5 条；每类下面可展开其余。';
+  block.appendChild(tip);
   var done = {};
-  var rows = 0;
-  var limit = Math.min(items.length, 40);
-  for (var k = 0; k < items.length && rows < limit; k++) {
-    var it = items[k];
-    var kkey = it.url || it.title;
-    if (done[kkey]) { continue; }
-    appendItemRow(block, it);
-    done[kkey] = 1;
-    rows += 1;
-    // 冲突对：两条各自成行、紧挨着放，并明说数字不一致（不挑一条，不说哪个对）
-    var pair = (it.conflict_with && it.conflict_with.length) ? it.conflict_with : null;
-    if (pair) {
-      for (var q = 0; q < pair.length; q++) {
-        var other = byUrl[pair[q]];
-        if (other && !done[other.url || other.title] && rows < limit) {
-          appendItemRow(block, other);
-          done[other.url || other.title] = 1;
-          rows += 1;
+  for (var g = 0; g < groups.length; g++) {
+    var grp = groups[g];
+    var head = document.createElement('div');
+    head.className = 'grphead';
+    head.textContent = toolLabel(grp.tool) + '（共 ' + grp.list.length + ' 条）';
+    block.appendChild(head);
+    var pick = [], picked = {};
+    var addPick = function (x) {
+      var k = citedKey(x);
+      if (picked[k]) { return; }
+      picked[k] = 1;
+      pick.push(x);
+    };
+    for (var a = 0; a < grp.list.length; a++) {
+      if (cited[citedKey(grp.list[a])]) { addPick(grp.list[a]); }
+    }
+    var n5 = 0;
+    for (var b = 0; b < grp.list.length && n5 < 5; b++) { addPick(grp.list[b]); n5 += 1; }
+    for (var c = 0; c < pick.length; c++) {
+      var cur = pick[c];
+      var kk = citedKey(cur);
+      if (done[kk]) { continue; }
+      appendItemRow(block, cur, { cited: !!cited[kk], hideImp: hideImp });
+      done[kk] = 1;
+      // 冲突对：两条各自成行、紧挨着放，并明说数字不一致（不挑一条，不说哪个对）
+      var pair = (cur.conflict_with && cur.conflict_with.length) ? cur.conflict_with : null;
+      if (pair) {
+        for (var q = 0; q < pair.length; q++) {
+          var other = byUrl[pair[q]];
+          if (other && !done[citedKey(other)]) {
+            appendItemRow(block, other, { cited: !!cited[citedKey(other)], hideImp: hideImp });
+            done[citedKey(other)] = 1;
+          }
         }
+        var w = document.createElement('div');
+        w.className = 'src';
+        w.textContent = '以上两条的数字不一致，两个都列出，没有取舍。';
+        block.appendChild(w);
       }
-      var w = document.createElement('div');
-      w.className = 'src';
-      w.textContent = '以上两条的数字不一致，两个都列出，没有取舍。';
-      block.appendChild(w);
+    }
+    var rest = [];
+    for (var r2 = 0; r2 < grp.list.length; r2++) {
+      if (!done[citedKey(grp.list[r2])]) { rest.push(grp.list[r2]); }
+    }
+    if (rest.length) {
+      var det = document.createElement('details');
+      det.className = 'matmore';
+      var sum = document.createElement('summary');
+      sum.textContent = '展开本组其余 ' + rest.length + ' 条';
+      det.appendChild(sum);
+      for (var r3 = 0; r3 < rest.length; r3++) {
+        appendItemRow(det, rest[r3], { hideImp: hideImp });
+        done[citedKey(rest[r3])] = 1;
+      }
+      block.appendChild(det);
     }
   }
   node.appendChild(block);
@@ -930,8 +1099,11 @@ function renderTrace(node, st) {
   node.appendChild(det);
 }
 
-// 本次查询说明：共查了几类、给了多少条、时间窗、缺了谁。
+// 本次查询说明：共查了几类、给了多少条、缺了谁。
 // 数据全在 st.tools 里，纯前端拼一行字，不多花一个 token。
+// 2026-11-29 v1.7：① 顶部不再拼「时间窗 A 至 B」——各类工具窗口本来就不同，
+// 取并集会得到 2016 至 2027 这种读者无法使用的区间；逐类窗口在「它查了哪几处」里看。
+// ② 取不到的类按工具去重，且只要有一次正常就不算这一类失败。
 function renderSummary(node, st) {
   var calls = [];
   for (var i = 0; i < st.tools.length; i++) {
@@ -940,33 +1112,42 @@ function renderSummary(node, st) {
   if (!calls.length) { return; }
   var kinds = {}, kindCount = 0;
   var returned = 0, seen = 0, hasReturned = false, hasSeen = false;
-  var from = '', to = '';
-  var missing = [], degraded = 0;
+  var missing = [];
+  var badTools = [], goodTools = {};
   for (var j = 0; j < calls.length; j++) {
     var r = calls[j].result || {};
     var t = calls[j].tool || '';
     if (t && !kinds[t]) { kinds[t] = 1; kindCount += 1; }
     if (typeof r.returned === 'number') { returned += r.returned; hasReturned = true; }
     if (typeof r.total_seen === 'number') { seen += r.total_seen; hasSeen = true; }
-    if (r.window && r.window.from && (!from || r.window.from < from)) { from = r.window.from; }
-    if (r.window && r.window.to && (!to || r.window.to > to)) { to = r.window.to; }
     if (r.missing_sources && r.missing_sources.length) {
       for (var k = 0; k < r.missing_sources.length; k++) {
         if (missing.indexOf(r.missing_sources[k]) < 0) { missing.push(r.missing_sources[k]); }
       }
     }
-    if (r.degrade_reason && r.degrade_reason !== 'OK') { degraded += 1; }
+    if (r.degrade_reason && r.degrade_reason !== 'OK') {
+      if (badTools.indexOf(t) < 0) { badTools.push(t); }
+    } else {
+      goodTools[t] = 1;
+    }
+  }
+  var badCount = 0;
+  for (var b = 0; b < badTools.length; b++) {
+    if (!goodTools[badTools[b]]) { badCount += 1; }
   }
   var bits = ['查了 ' + kindCount + ' 类'];
   if (hasReturned) {
     bits.push('返回 ' + returned + ' 条' + (hasSeen ? ' / 共 ' + seen + ' 条' : ''));
   }
-  if (from && to) { bits.push('时间窗 ' + from + ' 至 ' + to); }
   if (missing.length) { bits.push('缺 ' + missing.join('、')); }
-  if (degraded) { bits.push('其中 ' + degraded + ' 类这次取不到'); }
+  if (badCount) { bits.push('其中 ' + badCount + ' 类这次取不到'); }
   var d = document.createElement('div');
   d.className = 'sum';
-  d.textContent = bits.join(' · ');
+  for (var c = 0; c < bits.length; c++) {
+    var s = document.createElement('span');
+    s.textContent = bits[c];
+    d.appendChild(s);
+  }
   node.insertBefore(d, node.firstChild);
 }
 
@@ -976,7 +1157,7 @@ function renderExtras(node, st) {
     if (st.tools[i].result) { results.push(st.tools[i]); }
   }
   renderBanners(node, results);
-  renderItems(node, results);
+  renderItems(node, results, st.text || '');
   renderEvents(node, results);
   renderTrace(node, st);
 }
