@@ -5,7 +5,7 @@
 <!-- H1：手机视口。缺了这条，微信里会按桌面宽度渲染，字小得看不清 -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>公开资讯 · 手机问答</title>
-<!-- h5-page-v1.8 · 2026-11-30 · 材料默认只列引用与每类最新 5 条；「窗口内没有」不再算作取不到
+<!-- h5-page-v1.9 · 2026-11-30 · 顶部条数改为「去重后 N 条 · 工具共见 M 条」；标题金额换算后相同不再提示冲突
   对应 docs/免备案移动端_施工单.md 第 8 节 H1~H7。单文件、零依赖、零构建（H7：不做 Service
   Worker、不做离线缓存，这一版是普通 H5，不是 PWA）。
 
@@ -911,6 +911,30 @@ function renderBanners(node, results) {
 // 2026-11-30 v1.8：没有链接时把时间一起算进键，避免同标题的两条被当成同一条吞掉。
 function citedKey(it) { return it.url || ((it.title || '') + '|' + (it.published_at || '')); }
 
+// 2026-11-30 v1.9：上游按摘要里的金额集合判冲突，2.5 亿与 25,000 万会被当成两个数。
+// 这里只取标题里的金额，换算到元再比；两边完全一致就不提示，避免同一件事被说成口径不同。
+function titleMoney(title) {
+  var out = [];
+  var re = /(\d[\d,]*(?:\.\d+)?)\s*(亿港元|亿元|亿|万港元|万元|万|港元|元)/g;
+  var m;
+  while ((m = re.exec(String(title || ''))) !== null) {
+    var n = parseFloat(m[1].replace(/,/g, ''));
+    if (!isFinite(n)) { continue; }
+    var unit = m[2];
+    var cur = unit.indexOf('港元') >= 0 ? 'HKD' : 'CNY';
+    var mul = unit.indexOf('亿') === 0 ? 100000000 : (unit.indexOf('万') === 0 ? 10000 : 1);
+    out.push(cur + ':' + Math.round(n * mul));
+  }
+  return out;
+}
+function sameMoneyTitle(a, b) {
+  var x = titleMoney(a && a.title), y = titleMoney(b && b.title);
+  if (!x.length || !y.length || x.length !== y.length) { return false; }
+  x.sort(); y.sort();
+  for (var i = 0; i < x.length; i++) { if (x[i] !== y[i]) { return false; } }
+  return true;
+}
+
 function sameImportance(items) {
   var v = null;
   for (var i = 0; i < items.length; i++) {
@@ -950,10 +974,16 @@ function renderItems(node, results, answerText) {
     return x - y;
   });
   var hideImp = sameImportance(items);
+  // 2026-11-30 v1.9：日程走 renderEvents，不在 items 里；材料条数要说明不含它，否则对不上正文。
+  var hasEvents = false;
+  for (var q0 = 0; q0 < results.length; q0++) {
+    var evs0 = (results[q0].result || {}).events;
+    if (evs0 && evs0.length) { hasEvents = true; break; }
+  }
   var block = document.createElement('div');
   block.className = 'block';
   var h = document.createElement('h4');
-  h.textContent = '这次取回的材料（去重后 ' + items.length + ' 条）';
+  h.textContent = '这次取回的材料（去重后 ' + items.length + ' 条' + (hasEvents ? '，不含日程' : '') + '）';
   block.appendChild(h);
   var tip = document.createElement('div');
   tip.className = 'src';
@@ -988,16 +1018,20 @@ function renderItems(node, results, answerText) {
       appendItemRow(block, cur, { cited: !!cited[kk], hideImp: hideImp, showSummary: !!pair });
       done[kk] = 1;
       if (pair) {
-        var mateShown = 0;
+        var mateShown = 0, mateDiff = 0;
         for (var q = 0; q < pair.length; q++) {
           var other = byUrl[pair[q]];
           if (other && !done[citedKey(other)]) {
             appendItemRow(block, other, { cited: !!cited[citedKey(other)], hideImp: hideImp, showSummary: true });
             done[citedKey(other)] = 1;
             mateShown += 1;
+            // 2026-11-30 v1.9：标题金额换算后相同（如 2.5 亿与 25,000 万）不算口径不同，不写提示。
+            if (!((cur.conflict_field || '').indexOf('金额') >= 0 && sameMoneyTitle(cur, other))) {
+              mateDiff += 1;
+            }
           }
         }
-        if (mateShown) {
+        if (mateShown && mateDiff) {
           var w = document.createElement('div');
           w.className = 'src';
           w.textContent = '以上两条在「' + (cur.conflict_field || '数字') + '」上口径不同，两个都列出，没有取舍。';
@@ -1123,6 +1157,7 @@ function renderTrace(node, st) {
 // 取并集会得到 2016 至 2027 这种读者无法使用的区间；逐类窗口在「它查了哪几处」里看。
 // ② 取不到的类按工具去重，且只要有一次正常就不算这一类失败。
 // 2026-11-30 v1.8：③ NO_ARTICLE 单独算「窗口内没有」，不再混进「取不到」。
+// 2026-11-30 v1.9：④ 顶部不再把同一工具两次调用的原始条数相加，改成与材料区同一个「去重后」口径。
 function renderSummary(node, st) {
   var calls = [];
   for (var i = 0; i < st.tools.length; i++) {
@@ -1163,8 +1198,13 @@ function renderSummary(node, st) {
     if (!goodTools[emptyTools[e]] && badTools.indexOf(emptyTools[e]) < 0) { emptyCount += 1; }
   }
   var bits = ['查了 ' + kindCount + ' 类'];
-  if (hasReturned) {
-    bits.push('返回 ' + returned + ' 条' + (hasSeen ? ' / 共 ' + seen + ' 条' : ''));
+  // 2026-11-30 v1.9：107 是同一工具两次调用的原始条数之和，与材料区的「去重后 N 条」对不上；
+  // 顶部改成与材料区同一个口径，命中总数仍显示，但标成「工具共见」。
+  var dedupCount = collectItems(calls).length;
+  if (dedupCount) {
+    bits.push('去重后 ' + dedupCount + ' 条' + (hasSeen ? ' · 工具共见 ' + seen + ' 条' : ''));
+  } else if (hasReturned) {
+    bits.push('返回 ' + returned + ' 条' + (hasSeen ? ' · 工具共见 ' + seen + ' 条' : ''));
   }
   if (missing.length) { bits.push('缺 ' + missing.join('、')); }
   if (badCount) { bits.push('其中 ' + badCount + ' 类这次取不到'); }
