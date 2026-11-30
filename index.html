@@ -5,7 +5,7 @@
 <!-- H1：手机视口。缺了这条，微信里会按桌面宽度渲染，字小得看不清 -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>公开资讯 · 手机问答</title>
-<!-- h5-page-v1.7 · 2026-11-29 · 回答按 Markdown 子集排版；材料默认只列正文引用与每类最新 5 条
+<!-- h5-page-v1.8 · 2026-11-30 · 材料默认只列引用与每类最新 5 条；「窗口内没有」不再算作取不到
   对应 docs/免备案移动端_施工单.md 第 8 节 H1~H7。单文件、零依赖、零构建（H7：不做 Service
   Worker、不做离线缓存，这一版是普通 H5，不是 PWA）。
 
@@ -743,7 +743,9 @@ function renderAnswer(node, text) {
 function itemTime(s) {
   if (typeof s !== 'string' || !s) { return ''; }
   // 2026-11-29 v1.7：带上年份。只给 MM-DD 时，隔年材料看不出是哪一年。
+  // 2026-11-30 v1.8：巨潮只给日期，时间位是 00:00，不补一个假的零点。
   var t = s.replace('T', ' ');
+  if (t.length >= 16 && t.slice(11, 16) === '00:00') { return t.slice(0, 10); }
   if (t.length >= 16) { return t.slice(0, 16); }
   return t;
 }
@@ -832,6 +834,16 @@ function appendItemRow(block, it, opts) {
   }
   meta.textContent = bits.join(' · ');
   row.appendChild(meta);
+  // 2026-11-30 v1.8：冲突的两条只显示标题时，读者看不出差在哪；把摘要带出来，
+  // 让「口径不同」这句话有据可查。只在冲突行加，默认列表不加。
+  if (opts.showSummary && it.summary) {
+    var sm = document.createElement('div');
+    sm.className = 'src';
+    var txt = String(it.summary).replace(/\s+/g, ' ').trim();
+    if (txt.length > 140) { txt = txt.slice(0, 140) + '…'; }
+    sm.textContent = '摘要：' + txt;
+    row.appendChild(sm);
+  }
   block.appendChild(row);
 }
 
@@ -896,7 +908,8 @@ function renderBanners(node, results) {
 // 2026-11-29 v1.7：材料清单默认只画「正文引用到的 + 每类最新 5 条」。
 // 依据：一次研判取回 90 条，全画出来把回答压到屏幕外；而被引用的那几条才是读者要回查的。
 // 被引用怎么判：模型被要求每条材料带链接，正文里出现过该条 URL（或标题）就算引用。
-function citedKey(it) { return it.url || it.title; }
+// 2026-11-30 v1.8：没有链接时把时间一起算进键，避免同标题的两条被当成同一条吞掉。
+function citedKey(it) { return it.url || ((it.title || '') + '|' + (it.published_at || '')); }
 
 function sameImportance(items) {
   var v = null;
@@ -940,7 +953,7 @@ function renderItems(node, results, answerText) {
   var block = document.createElement('div');
   block.className = 'block';
   var h = document.createElement('h4');
-  h.textContent = '这次取回的材料（共 ' + items.length + ' 条）';
+  h.textContent = '这次取回的材料（去重后 ' + items.length + ' 条）';
   block.appendChild(h);
   var tip = document.createElement('div');
   tip.className = 'src';
@@ -969,22 +982,27 @@ function renderItems(node, results, answerText) {
       var cur = pick[c];
       var kk = citedKey(cur);
       if (done[kk]) { continue; }
-      appendItemRow(block, cur, { cited: !!cited[kk], hideImp: hideImp });
-      done[kk] = 1;
-      // 冲突对：两条各自成行、紧挨着放，并明说数字不一致（不挑一条，不说哪个对）
+      // 冲突对：两条各自成行、紧挨着放，并明说哪一类口径不同（不挑一条，不说哪个对）。
+      // 2026-11-30 v1.8：只有对方真的显示出来才写这句话；并把摘要带出来，读者才看得到差在哪。
       var pair = (cur.conflict_with && cur.conflict_with.length) ? cur.conflict_with : null;
+      appendItemRow(block, cur, { cited: !!cited[kk], hideImp: hideImp, showSummary: !!pair });
+      done[kk] = 1;
       if (pair) {
+        var mateShown = 0;
         for (var q = 0; q < pair.length; q++) {
           var other = byUrl[pair[q]];
           if (other && !done[citedKey(other)]) {
-            appendItemRow(block, other, { cited: !!cited[citedKey(other)], hideImp: hideImp });
+            appendItemRow(block, other, { cited: !!cited[citedKey(other)], hideImp: hideImp, showSummary: true });
             done[citedKey(other)] = 1;
+            mateShown += 1;
           }
         }
-        var w = document.createElement('div');
-        w.className = 'src';
-        w.textContent = '以上两条的数字不一致，两个都列出，没有取舍。';
-        block.appendChild(w);
+        if (mateShown) {
+          var w = document.createElement('div');
+          w.className = 'src';
+          w.textContent = '以上两条在「' + (cur.conflict_field || '数字') + '」上口径不同，两个都列出，没有取舍。';
+          block.appendChild(w);
+        }
       }
     }
     var rest = [];
@@ -1104,6 +1122,7 @@ function renderTrace(node, st) {
 // 2026-11-29 v1.7：① 顶部不再拼「时间窗 A 至 B」——各类工具窗口本来就不同，
 // 取并集会得到 2016 至 2027 这种读者无法使用的区间；逐类窗口在「它查了哪几处」里看。
 // ② 取不到的类按工具去重，且只要有一次正常就不算这一类失败。
+// 2026-11-30 v1.8：③ NO_ARTICLE 单独算「窗口内没有」，不再混进「取不到」。
 function renderSummary(node, st) {
   var calls = [];
   for (var i = 0; i < st.tools.length; i++) {
@@ -1113,7 +1132,7 @@ function renderSummary(node, st) {
   var kinds = {}, kindCount = 0;
   var returned = 0, seen = 0, hasReturned = false, hasSeen = false;
   var missing = [];
-  var badTools = [], goodTools = {};
+  var badTools = [], emptyTools = [], goodTools = {};
   for (var j = 0; j < calls.length; j++) {
     var r = calls[j].result || {};
     var t = calls[j].tool || '';
@@ -1125,15 +1144,23 @@ function renderSummary(node, st) {
         if (missing.indexOf(r.missing_sources[k]) < 0) { missing.push(r.missing_sources[k]); }
       }
     }
-    if (r.degrade_reason && r.degrade_reason !== 'OK') {
+    if (r.degrade_reason === 'NO_ARTICLE') {
+      if (emptyTools.indexOf(t) < 0) { emptyTools.push(t); }
+    } else if (r.degrade_reason && r.degrade_reason !== 'OK') {
       if (badTools.indexOf(t) < 0) { badTools.push(t); }
     } else {
       goodTools[t] = 1;
     }
   }
+  // 2026-11-30 v1.8：「窗口内没有」不是「取不到」。两者混在一起，会出现
+  // 横幅说「确实没有这一类」、顶栏说「取不到」的自相矛盾。
   var badCount = 0;
   for (var b = 0; b < badTools.length; b++) {
     if (!goodTools[badTools[b]]) { badCount += 1; }
+  }
+  var emptyCount = 0;
+  for (var e = 0; e < emptyTools.length; e++) {
+    if (!goodTools[emptyTools[e]] && badTools.indexOf(emptyTools[e]) < 0) { emptyCount += 1; }
   }
   var bits = ['查了 ' + kindCount + ' 类'];
   if (hasReturned) {
@@ -1141,6 +1168,7 @@ function renderSummary(node, st) {
   }
   if (missing.length) { bits.push('缺 ' + missing.join('、')); }
   if (badCount) { bits.push('其中 ' + badCount + ' 类这次取不到'); }
+  if (emptyCount) { bits.push(emptyCount + ' 类窗口内没有'); }
   var d = document.createElement('div');
   d.className = 'sum';
   for (var c = 0; c < bits.length; c++) {
