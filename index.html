@@ -5,7 +5,9 @@
 <!-- H1：手机视口。缺了这条，微信里会按桌面宽度渲染，字小得看不清 -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>公开资讯 · 手机问答</title>
-<!-- h5-page-v1.9 · 2026-11-30 · 顶部条数改为「去重后 N 条 · 工具共见 M 条」；标题金额换算后相同不再提示冲突
+<!-- h5-page-v1.12 · 2026-11-30 · 【重要】/【最新】材料行改红色小标签；材料类型分色；方向与等级仍不上色
+  v1.11：材料类型分色（公告/政策蓝、新闻/快讯青、研报紫、问答粉、日程灰）；结论卡蓝顶边
+  上一版 v1.10：结论卡；一/二/三/五节默认折叠；材料行改两行卡片；[n] 可点跳转；金额与比例加粗
   对应 docs/免备案移动端_施工单.md 第 8 节 H1~H7。单文件、零依赖、零构建（H7：不做 Service
   Worker、不做离线缓存，这一版是普通 H5，不是 PWA）。
 
@@ -131,7 +133,8 @@
   #howto .ex { width: 100%; text-align: left; font-size: 13px; padding: 8px 10px; border-radius: 8px; }
   #howto .ex .k { color: var(--dim); font-size: 11.5px; margin-right: 8px; }
   /* 批次 8：来源行 / 证据标签 / 状态横幅 / 材料清单 / 查询明细。
-     颜色只用于「次要信息」，证据等级与重要度一律不用颜色编码（§14 第 5 条硬线）。 */
+     颜色只用于「次要信息」；证据等级与重要度字段不用颜色编码（§14 第 5 条）。
+     材料行标题前的【重要】/【最新】红色小标签是 2026-11-30 用户指定的窄例外，只标事件属性。 */
   .disc { font-size: 12px; color: var(--dim); margin: 0 2px 8px; }
   .footnote {
     font-size: 12px; color: var(--dim); line-height: 1.7;
@@ -191,6 +194,63 @@
   .grphead { font-size: 12.5px; color: var(--fg); font-weight: 600; margin: 10px 0 2px; }
   .matmore { margin: 4px 0 0 2px; }
   .matmore summary { font-size: 12px; color: var(--dim); }
+  /* 2026-11-30 v1.10：结论卡 / 可折叠小节 / 材料卡 / 编号角标。
+     层级只用字号、字重、底色，不新增语义色（§14 第 5 条照旧）。 */
+  .verdict {
+    border: 1px solid var(--line); border-radius: 10px; background: #182029;
+    padding: 9px 11px; margin: 2px 0 10px;
+  }
+  .verdict .vrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .verdict .dir { font-size: 19px; font-weight: 700; line-height: 1.3; }
+  .verdict .kv {
+    font-size: 11.5px; color: var(--dim); border: 1px solid var(--line);
+    border-radius: 6px; padding: 1px 6px;
+  }
+  .verdict .why { font-size: 13.5px; color: #cfd8e3; line-height: 1.6; margin-top: 6px; }
+  .verdict .why.clamp { max-height: 4.9em; overflow: hidden; }
+  .verdict .more { font-size: 12px; color: var(--dim); margin-top: 2px; }
+  details.sect { margin: 10px 0 2px; border-top: 1px solid var(--line); padding-top: 6px; }
+  details.sect > summary { font-size: 14px; font-weight: 600; cursor: pointer; }
+  details.sect > summary::-webkit-details-marker { display: none; }
+  details.sect > summary::before { content: "▸ "; color: var(--dim); }
+  details.sect[open] > summary::before { content: "▾ "; }
+  details.sect > summary .cnt { font-size: 11.5px; color: var(--dim); font-weight: 400; margin-left: 6px; }
+  .mrow { margin: 8px 0; }
+  .mrow .mtop { display: flex; gap: 6px; align-items: baseline; }
+  .mrow .mtitle { font-size: 14.5px; font-weight: 600; line-height: 1.45; }
+  .mrow .mmeta { font-size: 11.5px; color: var(--dim); margin-top: 2px; word-break: break-all; }
+  .mrow.flash { background: #22303d; border-radius: 8px; }
+  a.cite { font-size: 12px; color: #7fb3e0; text-decoration: none; }
+  .num { font-weight: 600; }
+  /* 2026-11-30 v1.11：材料类型分色。只区分来源类别，不携方向；
+     方向、置信度、DIRECT/INDIRECT、重要度字段仍不上色（§14 第 1、5 条）。 */
+  .verdict { border-top: 2px solid #6fa8dc; }
+  details.sect > summary { border-left: 2px solid #3d5a78; padding-left: 8px; }
+  .mrow { border-left: 3px solid var(--line); padding-left: 8px; }
+  .mrow.k-ann { border-left-color: #6fa8dc; }
+  .mrow.k-news { border-left-color: #5fc4c9; }
+  .mrow.k-report { border-left-color: #b39ddb; }
+  .mrow.k-qa { border-left-color: #e6a3c8; }
+  .mrow.k-policy { border-left-color: #8fb8de; }
+  .mrow.k-cal { border-left-color: #98a6b5; }
+  .mrow .mkind { font-weight: 600; }
+  .mrow.k-ann .cite, .mrow.k-ann .mkind { color: #6fa8dc; }
+  .mrow.k-news .cite, .mrow.k-news .mkind { color: #5fc4c9; }
+  .mrow.k-report .cite, .mrow.k-report .mkind { color: #b39ddb; }
+  .mrow.k-qa .cite, .mrow.k-qa .mkind { color: #e6a3c8; }
+  .mrow.k-policy .cite, .mrow.k-policy .mkind { color: #8fb8de; }
+  .mrow.k-cal .cite, .mrow.k-cal .mkind { color: #98a6b5; }
+  /* 2026-11-30 v1.12：模型在材料行标题前写的【重要】/【最新】换成红色小标签。
+     红只标事件属性，不标方向；标记文字从标题里去掉，避免重复。 */
+  .mrow.hot-imp, .mrow.hot-new { background: #24181c; border-radius: 6px; }
+  .mrow.hot-imp, .mrow.hot-new { border-left-color: #e05a5a; }
+  .mrow.hot-imp.flash, .mrow.hot-new.flash { background: #22303d; }
+  .hotbadge {
+    display: inline-block; font-size: 10.5px; line-height: 1.5; font-weight: 600;
+    color: #ffb3b3; border: 1px solid #7a3a48; background: #2a171b;
+    border-radius: 4px; padding: 0 4px; white-space: nowrap;
+  }
+  .hotbadge.new { color: #ffc9c9; border-color: #8a4a4a; }
 </style>
 </head>
 <body>
@@ -562,7 +622,8 @@ async function readStream(resp, node, st, frameHandler) {
 
 // ---------- 回答渲染（批次 8 七项） ----------
 // 两条硬约束贯穿这一段：① 一律 createElement + textContent，模型输出与工具返回都不许当 HTML；
-// ② 证据等级与重要度不用颜色（§14 第 5 条），只用文字与灰色小字。
+// ② 证据等级与重要度字段不用颜色（§14 第 5 条），只用文字与灰色小字；
+//    【重要】/【最新】是模型按规则 12 打的标记，不在此列。
 var TOOL_LABEL = {
   news_search: '公司新闻', announcement_search: '公司公告', live_feed: '快讯',
   research_report: '研究报告', qa_search: '互动问答', policy_search: '政策与监管文件',
@@ -580,8 +641,26 @@ var TOOL_NATURE = {
   live_feed: '快讯'
 };
 // 2026-11-29 v1.7：一行里三种写法都要认——[文字](链接)、**加粗**、裸地址。
-// 裸地址不再把整条 URL 铺在屏幕上，只显示域名 + ↗，完整地址放 title。
-var INLINE_RE = /\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)]+)\)|\*\*([^*\n]{1,160})\*\*|(https?:\/\/[^\s<>"'”’）)】]+)/g;
+// 2026-11-30 v1.10：多认一种 [n] 编号角标，点一下跳到对应材料卡。
+// 分组固定为 1/2=链接、3=编号、4=加粗、5=裸地址，下面的分支顺序不能换。
+var INLINE_RE = /\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)]+)\)|\[(\d{1,3})\]|\*\*([^*\n]{1,160})\*\*|(https?:\/\/[^\s<>"'”’）)】]+)/g;
+// 金额、比例单独加粗：手机上扫读先看数字。只认带单位的，日期与条数不动。
+var NUM_RE = /(\d[\d,]*(?:\.\d+)?\s*(?:亿元|亿港元|万元|万港元|亿|万|%|元|港元))/g;
+
+function appendPlain(parent, text) {
+  var idx = 0;
+  var m;
+  NUM_RE.lastIndex = 0;
+  while ((m = NUM_RE.exec(text)) !== null) {
+    if (m.index > idx) { parent.appendChild(document.createTextNode(text.slice(idx, m.index))); }
+    var b = document.createElement('b');
+    b.className = 'num';
+    b.textContent = m[0];
+    parent.appendChild(b);
+    idx = m.index + m[0].length;
+  }
+  if (idx < text.length) { parent.appendChild(document.createTextNode(text.slice(idx))); }
+}
 // 朗读前清洗文本时单独用这个：只要去掉整条 URL，不关心行内格式。
 var URL_RE = /https?:\/\/[^\s<>"'”’）)】]+/g;
 
@@ -593,13 +672,13 @@ function urlLabel(u) {
 function toolLabel(name) { return TOOL_LABEL[name] || name || '工具'; }
 
 function appendInline(parent, text) {
-  // 只做上面三种行内写法，其余一字符不改地放进文本节点。
+  // 只做上面四种行内写法，其余一字符不改地放进文本节点。
   var idx = 0;
   var m;
   INLINE_RE.lastIndex = 0;
   while ((m = INLINE_RE.exec(text)) !== null) {
     if (m.index > idx) {
-      parent.appendChild(document.createTextNode(text.slice(idx, m.index)));
+      appendPlain(parent, text.slice(idx, m.index));
     }
     if (m[2]) {
       var a = document.createElement('a');
@@ -611,11 +690,17 @@ function appendInline(parent, text) {
       a.rel = 'noopener noreferrer';
       parent.appendChild(a);
     } else if (m[3]) {
+      var c = document.createElement('a');
+      c.className = 'cite';
+      c.href = '#mat-' + m[3];
+      c.textContent = '[' + m[3] + ']';
+      parent.appendChild(c);
+    } else if (m[4]) {
       var b = document.createElement('strong');
-      b.textContent = m[3];
+      b.textContent = m[4];
       parent.appendChild(b);
     } else {
-      var url = m[4].replace(/[.,;:，。；：、]+$/, '');
+      var url = m[5].replace(/[.,;:，。；：、]+$/, '');
       var a2 = document.createElement('a');
       a2.className = 'lnk';
       a2.href = url;
@@ -624,13 +709,13 @@ function appendInline(parent, text) {
       a2.target = '_blank';
       a2.rel = 'noopener noreferrer';
       parent.appendChild(a2);
-      var tail = m[4].slice(url.length);
-      if (tail) { parent.appendChild(document.createTextNode(tail)); }
+      var tail = m[5].slice(url.length);
+      if (tail) { appendPlain(parent, tail); }
     }
     idx = m.index + m[0].length;
   }
   if (idx < text.length) {
-    parent.appendChild(document.createTextNode(text.slice(idx)));
+    appendPlain(parent, text.slice(idx));
   }
 }
 
@@ -676,10 +761,192 @@ function renderTable(node, rows) {
   node.appendChild(wrap);
 }
 
+// 2026-11-30 v1.10：结论、置信度、截止日期、一句话理由收进一张卡。
+// 旧提示词把这三行写成三行、新提示词写成一行，两种都要认；「观察窗口」行直接不显示
+// （第四节已写失效条件，这行只占屏幕）。
+function takeVerdict(lines) {
+  var dir = '', conf = '', cut = '', why = '';
+  var keep = [];
+  for (var i = 0; i < lines.length; i++) {
+    var t = lines[i].replace(/\s+$/, '').replace(/^\s+/, '');
+    var s = t.replace(/^\*+|\*+$/g, '');
+    if (!dir) {
+      var m = /^结论[：:]\s*(偏多|中性|偏空)/.exec(s);
+      if (m) {
+        dir = m[1];
+        var c = /置信度[：:]\s*(高|中|低)/.exec(s);
+        if (c) { conf = c[1]; }
+        var d = /数据截止[：:]\s*([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(s);
+        if (d) { cut = d[1]; }
+        continue;
+      }
+    }
+    if (/^观察窗口[：:]/.test(s)) { continue; }
+    if (!why && /^一句话理由[：:]/.test(s)) {
+      why = s.replace(/^一句话理由[：:]\s*/, '');
+      continue;
+    }
+    keep.push(lines[i]);
+  }
+  if (!dir) { return { card: null, lines: lines }; }
+  var card = document.createElement('div');
+  card.className = 'verdict';
+  var row = document.createElement('div');
+  row.className = 'vrow';
+  var d0 = document.createElement('span');
+  d0.className = 'dir';
+  d0.textContent = dir;
+  row.appendChild(d0);
+  if (conf) {
+    var k1 = document.createElement('span');
+    k1.className = 'kv';
+    k1.textContent = '置信度 ' + conf;
+    row.appendChild(k1);
+  }
+  if (cut) {
+    var k2 = document.createElement('span');
+    k2.className = 'kv';
+    k2.textContent = '截止 ' + cut;
+    row.appendChild(k2);
+  }
+  card.appendChild(row);
+  if (why) {
+    var w = document.createElement('div');
+    w.className = 'why';
+    appendInline(w, why);
+    card.appendChild(w);
+    // 理由超过 90 字先折起来：默认只给三行，想看完再点。
+    if (why.length > 90) {
+      w.className = 'why clamp';
+      var more = document.createElement('div');
+      more.className = 'more';
+      more.textContent = '展开理由';
+      more.addEventListener('click', function () {
+        w.className = 'why';
+        more.parentNode.removeChild(more);
+      });
+      card.appendChild(more);
+    }
+  }
+  return { card: card, lines: keep };
+}
+
+// 材料行：把「[n] 日期｜类型｜标题｜来源｜等级｜[原文](url)」拆成两行卡片。
+// 旧格式「[n] 日期｜类型｜《标题》（来源，DIRECT）url」也走这里，拆不出来就返回 false，
+// 交给原来的列表渲染，宁可退回旧样子也不丢内容。
+function renderMatRow(target, body) {
+  var m = /^\[(\d{1,3})\]\s*(.+)$/.exec(body);
+  if (!m) { return false; }
+  var n = m[1];
+  var rest = m[2];
+  var url = '', linkText = '';
+  var lm = /\[([^\]]{1,20})\]\((https?:\/\/[^\s)]+)\)/.exec(rest);
+  if (lm) {
+    linkText = lm[1];
+    url = lm[2];
+    rest = rest.replace(lm[0], '');
+  } else {
+    var um = /(https?:\/\/[^\s)）]+)/.exec(rest);
+    if (um) { url = um[1]; rest = rest.replace(um[1], ''); }
+  }
+  rest = rest.replace(/[｜|]\s*$/, '').trim();
+  var date = '';
+  var dm = /^(20\d{2}-\d{2}-\d{2})\s*[｜|,，]?\s*/.exec(rest);
+  if (dm) { date = dm[1]; rest = rest.slice(dm[0].length); }
+  var kind = '';
+  var km = /^(公告|新闻|快讯|研报|问答|政策|日程)\s*[｜|,，]\s*/.exec(rest);
+  if (km) { kind = km[1]; rest = rest.slice(km[0].length); }
+  var title = '', note = '';
+  var tm = /《([^》]{2,100})》/.exec(rest);
+  if (tm) {
+    title = tm[1];
+    var before = rest.slice(0, tm.index).replace(/[｜|,，\s]+/g, ' ').trim();
+    note = (before ? before + ' ' : '') + rest.slice(tm.index + tm[0].length);
+  } else {
+    var parts = rest.split(/[｜|]/);
+    title = (parts.shift() || '').trim();
+    note = parts.join(' · ').trim();
+  }
+  note = note.replace(/^[（(]/, '').replace(/[）)]$/, '').trim();
+  // 模型可能写【重要】【最新】，两个标记可以并列；去掉标记，改画红色小标签。
+  var hotImp = false, hotNew = false, hmk;
+  while ((hmk = /^【(重要|最新)】/.exec(title))) {
+    if (hmk[1] === '重要') { hotImp = true; } else { hotNew = true; }
+    title = title.slice(hmk[0].length);
+  }
+  if (!title) { return false; }
+  var row = document.createElement('div');
+  // 材料类别决定左侧竖条与编号颜色；认不出的类别保持中性灰。
+  var kc = { '公告': 'k-ann', '新闻': 'k-news', '快讯': 'k-news', '研报': 'k-report',
+             '问答': 'k-qa', '政策': 'k-policy', '日程': 'k-cal' }[kind] || '';
+  row.className = 'mrow' + (kc ? ' ' + kc : '') +
+    (hotImp ? ' hot-imp' : '') + (hotNew ? ' hot-new' : '');
+  row.id = 'mat-' + n;
+  var top = document.createElement('div');
+  top.className = 'mtop';
+  var num = document.createElement('span');
+  num.className = 'cite';
+  num.textContent = '[' + n + ']';
+  top.appendChild(num);
+  if (hotImp) {
+    var bi = document.createElement('span');
+    bi.className = 'hotbadge';
+    bi.textContent = '重要';
+    top.appendChild(bi);
+  }
+  if (hotNew) {
+    var bn = document.createElement('span');
+    bn.className = 'hotbadge new';
+    bn.textContent = '最新';
+    top.appendChild(bn);
+  }
+  var ti = document.createElement('span');
+  ti.className = 'mtitle';
+  ti.textContent = title;
+  top.appendChild(ti);
+  row.appendChild(top);
+  var meta = document.createElement('div');
+  meta.className = 'mmeta';
+  var bits = 0;
+  function addMetaText(s) {
+    if (bits) { meta.appendChild(document.createTextNode(' · ')); }
+    meta.appendChild(document.createTextNode(s));
+    bits++;
+  }
+  if (date) { addMetaText(itemTime(date)); }
+  if (kind) {
+    if (bits) { meta.appendChild(document.createTextNode(' · ')); }
+    var kd = document.createElement('span');
+    kd.className = 'mkind';
+    kd.textContent = kind;
+    meta.appendChild(kd);
+    bits++;
+  }
+  if (note) { addMetaText(note); }
+  if (url) {
+    if (bits) { meta.appendChild(document.createTextNode(' · ')); }
+    var a = document.createElement('a');
+    a.className = 'lnk';
+    a.href = url;
+    a.textContent = linkText || '原文';
+    a.title = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    meta.appendChild(a);
+  }
+  row.appendChild(meta);
+  target.appendChild(row);
+  return true;
+}
+
 function renderAnswer(node, text) {
   node.textContent = '';
   if (!text) { return; }
-  var lines = text.split('\n');
+  var v = takeVerdict(text.split('\n'));
+  if (v.card) { node.appendChild(v.card); }
+  var lines = v.lines;
+  var target = node;
+  var sect = null;
   for (var i = 0; i < lines.length; i++) {
     var t = lines[i].replace(/\s+$/, '').replace(/^\s+/, '');
     if (!t) { continue; }
@@ -691,33 +958,50 @@ function renderAnswer(node, text) {
         if (!isTableSep(lines[j])) { rows.push(lines[j].trim()); }
         j++;
       }
-      renderTable(node, rows);
+      renderTable(target, rows);
       i = j - 1;
       continue;
     }
     // 整行就是来源行，直接变成小字一行；`- 来源：…` 这种带列表符号的也算
     var bullet0 = /^[-*•]\s+(.+)$/.exec(t);
     var whole = /^[（(]?\s*来源[：:]\s*(.+?)[）)]?$/.exec(bullet0 ? bullet0[1] : t);
-    if (whole) { addSrcLine(node, '来源：' + whole[1]); continue; }
+    if (whole) { addSrcLine(target, '来源：' + whole[1]); continue; }
     // 行尾的来源括注拆出来，§14 第一项要的就是这个
     var tail = /[（(]\s*来源[：:]\s*([^）)]{1,80})[）)]\s*$/.exec(t);
     var body = t;
     if (tail) { body = t.slice(0, tail.index); }
     // 2026-11-29 v1.7：标题 / 列表 / 引用 / 分隔线，按 Markdown 子集换成块元素。
-    // 以前只去 ** 与表格，模型给的 # 与 - 会原样上屏，手机上看上去就是一堆符号。
+    // 2026-11-30 v1.10：一/二/三/五节包进 details，默认收起；四节（研判）保持展开。
     var hm = /^(#{1,4})\s+(.+)$/.exec(body);
     if (hm) {
+      var htext = hm[2];
+      if (hm[1].length === 2 && /^[一二三五]、/.test(htext)) {
+        sect = document.createElement('details');
+        sect.className = 'sect';
+        var sm = document.createElement('summary');
+        sm.textContent = htext;
+        var cnt = document.createElement('span');
+        cnt.className = 'cnt';
+        sm.appendChild(cnt);
+        sect.appendChild(sm);
+        node.appendChild(sect);
+        target = sect;
+        continue;
+      }
+      // 只有二级标题会换节；### 是节内分组，不能把 target 退回正文，
+      // 否则材料卡会跑到折叠节外面，条数也统计不到。
+      if (hm[1].length === 2) { sect = null; target = node; }
       var hd = document.createElement('div');
       hd.className = 'ln mdh mdh' + Math.min(hm[1].length, 3);
-      appendInline(hd, hm[2]);
-      node.appendChild(hd);
-      if (tail) { addSrcLine(node, '来源：' + tail[1]); }
+      appendInline(hd, htext);
+      target.appendChild(hd);
+      if (tail) { addSrcLine(target, '来源：' + tail[1]); }
       continue;
     }
     if (/^([-*_])\1{2,}$/.test(body)) {
       var hr = document.createElement('div');
       hr.className = 'ln hr';
-      node.appendChild(hr);
+      target.appendChild(hr);
       continue;
     }
     var div = document.createElement('div');
@@ -726,6 +1010,8 @@ function renderAnswer(node, text) {
     var om = /^(\d{1,2})[.、]\s+(.+)$/.exec(body);
     var qm = /^>\s?(.*)$/.exec(body);
     if (bm) {
+      // 材料行先走卡片渲染；拆不出来再按普通列表项处理
+      if (renderMatRow(target, bm[1])) { continue; }
       div.className = 'ln li';
       body = bm[1];
     } else if (om) {
@@ -735,10 +1021,37 @@ function renderAnswer(node, text) {
       body = qm[1];
     }
     appendInline(div, body);
-    node.appendChild(div);
-    if (tail) { addSrcLine(node, '来源：' + tail[1]); }
+    target.appendChild(div);
+    if (tail) { addSrcLine(target, '来源：' + tail[1]); }
+  }
+  // 折叠节里实际有几条材料，写到标题后面；没有就不写。
+  var secs = node.querySelectorAll('details.sect');
+  for (var s = 0; s < secs.length; s++) {
+    var c0 = secs[s].querySelector('.cnt');
+    var n0 = secs[s].querySelectorAll('.mrow').length;
+    if (c0 && n0) { c0.textContent = '· ' + n0 + ' 条'; }
   }
 }
+
+// 编号角标：点 [n] 先展开所在折叠节，再滚到材料卡并短暂高亮。
+// 材料卡不存在时什么也不做，避免跳到页首。
+document.addEventListener('click', function (e) {
+  var a = e.target && e.target.closest ? e.target.closest('a.cite') : null;
+  if (!a) { return; }
+  var href = a.getAttribute('href') || '';
+  if (href.charAt(0) !== '#') { return; }
+  e.preventDefault();
+  var el = document.getElementById(href.slice(1));
+  if (!el) { return; }
+  var p = el.parentNode;
+  while (p) {
+    if (p.tagName === 'DETAILS') { p.open = true; }
+    p = p.parentNode;
+  }
+  if (el.scrollIntoView) { el.scrollIntoView({ block: 'center' }); }
+  el.classList.add('flash');
+  setTimeout(function () { el.classList.remove('flash'); }, 1600);
+});
 
 function itemTime(s) {
   if (typeof s !== 'string' || !s) { return ''; }
